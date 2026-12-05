@@ -40,6 +40,8 @@ const options = {
       { name: 'Users', description: 'User management operations' },
       { name: 'Categories', description: 'Product category operations' },
       { name: 'Products', description: 'Product catalog operations' },
+      { name: 'Riders', description: 'Rider profile, location, KYC verification, wallet, withdrawals, and notifications' },
+      { name: 'Deliveries', description: 'Rider claimable deliveries, atomic claiming, pickup, and PIN-verified delivery completion' },
     ],
     paths: {
       '/api/auth/register': {
@@ -501,6 +503,349 @@ const options = {
             },
           },
           responses: { '200': { description: 'Images uploaded successfully' }, '400': { description: 'Bad request' }, '401': { description: 'Unauthorized' } },
+        },
+      },
+      '/api/v1/riders/become-rider': {
+        post: {
+          summary: 'Upgrade an existing Customer account to a Rider profile',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    vehicleType: { type: 'string', enum: ['BIKE', 'BICYCLE', 'CAR', 'VAN'] },
+                    vehiclePlate: { type: 'string' },
+                    deliveryZone: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '201': { description: 'Rider profile created' }, '409': { description: 'Already a rider' } },
+        },
+      },
+      '/api/v1/riders/me': {
+        get: {
+          summary: 'Get authenticated rider profile & onboarding state',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { '200': { description: 'Rider profile' }, '403': { description: 'Forbidden' } },
+        },
+        patch: {
+          summary: 'Update rider profile, vehicle, zone, and payout bank details',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    phone: { type: 'string' },
+                    vehicleType: { type: 'string', enum: ['BIKE', 'BICYCLE', 'CAR', 'VAN'] },
+                    vehiclePlate: { type: 'string' },
+                    deliveryZone: { type: 'string' },
+                    bankName: { type: 'string' },
+                    bankCode: { type: 'string' },
+                    accountNumber: { type: 'string' },
+                    accountName: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': { description: 'Rider profile updated' } },
+        },
+      },
+      '/api/v1/riders/me/status': {
+        patch: {
+          summary: 'Toggle rider ONLINE / OFFLINE status',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['status'],
+                  properties: { status: { type: 'string', enum: ['ONLINE', 'OFFLINE'] } },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Status updated' },
+            '403': { description: 'Verification required or suspended' },
+            '422': { description: 'Active delivery exists' },
+          },
+        },
+      },
+      '/api/v1/riders/me/location': {
+        patch: {
+          summary: 'Update rider current coordinates (shared on Rider Home load/refresh)',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['lat', 'lng'],
+                  properties: {
+                    lat: { type: 'number', example: 6.5244 },
+                    lng: { type: 'number', example: 3.3792 },
+                    deliveryZone: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': { description: 'Location updated' } },
+        },
+      },
+      '/api/v1/riders/me/verification': {
+        get: {
+          summary: 'Get rider KYC verification status and document records',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { '200': { description: 'Verification status and records' } },
+        },
+      },
+      '/api/v1/riders/me/verification/documents': {
+        post: {
+          summary: 'Upload private KYC verification document',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['documentType', 'document'],
+                  properties: {
+                    documentType: { type: 'string', enum: ['ID_CARD', 'PASSPORT', 'SELFIE', 'VEHICLE_REG', 'DRIVERS_LICENSE'] },
+                    document: { type: 'string', format: 'binary' },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '201': { description: 'Document uploaded to private storage' } },
+        },
+      },
+      '/api/v1/riders/me/verification/documents/{id}/url': {
+        get: {
+          summary: 'Get short-lived signed URL for viewing uploaded KYC document',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Signed URL generated' }, '404': { description: 'Document not found' } },
+        },
+      },
+      '/api/v1/riders/me/wallet': {
+        get: {
+          summary: 'Get read-only wallet & earnings summary derived from ledger',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { '200': { description: 'Wallet summary and recent entries' } },
+        },
+      },
+      '/api/v1/riders/me/earnings': {
+        get: {
+          summary: 'Get paginated rider ledger earnings history',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+            { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+          ],
+          responses: { '200': { description: 'Paginated ledger entries' } },
+        },
+      },
+      '/api/v1/riders/me/withdrawals': {
+        get: {
+          summary: 'List rider withdrawal requests',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+            { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+          ],
+          responses: { '200': { description: 'Paginated withdrawals' } },
+        },
+        post: {
+          summary: 'Submit a withdrawal request',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['amount'],
+                  properties: {
+                    amount: { type: 'number', example: 5000 },
+                    bankName: { type: 'string' },
+                    accountNumber: { type: 'string' },
+                    accountName: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '201': { description: 'Withdrawal request created and funds held' },
+            '403': { description: 'Wallet frozen' },
+            '422': { description: 'Insufficient balance or limit exceeded' },
+          },
+        },
+      },
+      '/api/v1/riders/me/notifications': {
+        get: {
+          summary: 'List rider in-app notifications',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { in: 'query', name: 'unreadOnly', schema: { type: 'boolean' } },
+            { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+            { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+          ],
+          responses: { '200': { description: 'Notifications list' } },
+        },
+      },
+      '/api/v1/riders/me/notifications/{id}/read': {
+        patch: {
+          summary: 'Mark single notification as read',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Marked as read' } },
+        },
+      },
+      '/api/v1/riders/me/notifications/read-all': {
+        post: {
+          summary: 'Mark all rider notifications as read',
+          tags: ['Riders'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { '200': { description: 'All notifications marked as read' } },
+        },
+      },
+      '/api/v1/deliveries/claimable': {
+        get: {
+          summary: 'List nearby claimable deliveries within configured claim_radius_km',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { in: 'query', name: 'lat', schema: { type: 'number' } },
+            { in: 'query', name: 'lng', schema: { type: 'number' } },
+            { in: 'query', name: 'zone', schema: { type: 'string' } },
+            { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+            { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+          ],
+          responses: {
+            '200': { description: 'Nearby claimable deliveries' },
+            '403': { description: 'Verification required' },
+            '422': { description: 'Rider location required' },
+          },
+        },
+      },
+      '/api/v1/deliveries/my': {
+        get: {
+          summary: 'List deliveries assigned to the authenticated rider',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { in: 'query', name: 'filter', schema: { type: 'string', enum: ['active', 'completed', 'all'], default: 'all' } },
+            { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+            { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+          ],
+          responses: { '200': { description: 'Assigned deliveries' } },
+        },
+      },
+      '/api/v1/deliveries/{id}': {
+        get: {
+          summary: 'Get delivery details (never exposes raw PIN)',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Delivery details' }, '403': { description: 'Forbidden' }, '404': { description: 'Not found' } },
+        },
+      },
+      '/api/v1/deliveries/{id}/claim': {
+        post: {
+          summary: 'Atomically claim an available delivery',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          responses: {
+            '200': { description: 'Delivery claimed successfully' },
+            '409': { description: 'ORDER_ALREADY_CLAIMED - Another rider won the race' },
+            '422': { description: 'Rider offline or order not claimable' },
+          },
+        },
+      },
+      '/api/v1/deliveries/{id}/pickup': {
+        post: {
+          summary: 'Confirm package pickup from business (moves order to OUT_FOR_DELIVERY)',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Pickup confirmed' }, '409': { description: 'Already picked up' } },
+        },
+      },
+      '/api/v1/deliveries/{id}/complete': {
+        post: {
+          summary: 'Complete delivery using customer PIN (credits rider wallet)',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['pin'],
+                  properties: { pin: { type: 'string', example: '482910' } },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Delivery completed and earnings credited' },
+            '422': { description: 'INVALID_DELIVERY_PIN or PIN_ATTEMPTS_EXCEEDED' },
+          },
+        },
+      },
+      '/api/v1/deliveries/{id}/report-issue': {
+        post: {
+          summary: 'Report an operational incident mid-delivery',
+          tags: ['Deliveries'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['type', 'description'],
+                  properties: {
+                    type: { type: 'string', enum: ['LATE_DELIVERY', 'FAILED_DELIVERY', 'RIDER_NO_SHOW', 'ACCIDENT', 'ITEM_MISSING', 'SUSPECTED_FRAUD'] },
+                    description: { type: 'string', minLength: 10 },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '201': { description: 'Incident logged for Operations Admin' } },
         },
       },
     },

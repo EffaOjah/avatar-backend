@@ -9,6 +9,8 @@ import authRoutes from './modules/auth/auth.routes';
 import usersRoutes from './modules/users/users.routes';
 import categoriesRoutes from './modules/categories/categories.routes';
 import productsRoutes from './modules/products/products.routes';
+import ridersRoutes from './modules/riders/riders.routes';
+import deliveryRoutes from './modules/delivery/delivery.routes';
 import adminRoutes from './modules/admin/admin.routes';
 import { setupSwagger } from './config/swagger';
 import { setupAdminSwagger } from './config/adminSwagger';
@@ -37,6 +39,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/products', productsRoutes);
+app.use('/api/v1/riders', ridersRoutes);
+app.use('/api/v1/deliveries', deliveryRoutes);
 app.use('/api/v1/admin', adminRoutes);
 
 // Health check endpoint

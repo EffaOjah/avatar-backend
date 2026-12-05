@@ -290,6 +290,17 @@ model Rider {
   verificationStatus VerificationStatus @default(PENDING)
   lastLocationLat    Float?
   lastLocationLng    Float?
+  locationUpdatedAt  DateTime?
+  deliveryZone       String?
+  vehicleType        String?            // BIKE, BICYCLE, CAR, VAN
+  vehiclePlate       String?
+  bankName           String?
+  bankCode           String?
+  accountNumber      String?
+  accountName        String?
+  payoutVerified     Boolean            @default(false)
+  suspendedUntil     DateTime?
+  suspensionReason   String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -427,13 +438,18 @@ model Delivery {
   pinHash              String?
   pinRegenerationCount Int       @default(0)  // Max 3 regenerations per order (OP-03)
   failedAttempts       Int       @default(0)
+  flaggedForReview     Boolean   @default(false) // Flagged after repeated failed PIN attempts
   deliveryZone         String?   // Zone for OP-01 filtering
   claimLockedAt        DateTime? // Distributed claim lock marker (OP-03)
   claimLockedBy        String?   // Rider/admin that holds the lock
+  claimedAt            DateTime?
   pickupTime           DateTime?
   dropoffTime          DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
+
+  @@index([riderId])
+  @@index([deliveryZone])
 }
 
 // =======================
@@ -495,14 +511,22 @@ model LedgerEntry {
 }
 
 model Withdrawal {
-  id          String   @id @default(uuid())
-  walletId    String
-  wallet      Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  amount      Float
-  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED, PROCESSED
-  processedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String    @id @default(uuid())
+  walletId        String
+  wallet          Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  amount          Float
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED, PROCESSED
+  bankName        String?
+  accountNumber   String?
+  accountName     String?
+  reference       String?   @unique
+  rejectionReason String?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([walletId])
+  @@index([status])
 }
 
 model Refund {

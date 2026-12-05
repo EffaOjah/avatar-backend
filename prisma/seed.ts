@@ -76,6 +76,9 @@ const defaultSettings = [
   { key: 'moderation_strike_thresholds', value: '3' },
   { key: 'feature_flags', value: '{"feed": true, "stories": true}' },
   { key: 'maintenance_mode', value: 'false' },
+  { key: 'claim_radius_km', value: '10' },
+  { key: 'max_pin_attempts', value: '5' },
+  { key: 'withdrawal_limits', value: '{"min": 500, "max": 500000}' },
 ];
 
 async function seed() {
